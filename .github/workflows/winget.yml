@@ -13,6 +13,11 @@ name: Publish to WinGet
 #   - копирует метаданные (Publisher, PackageName) из предыдущей версии
 #   - открывает PR в microsoft/winget-pkgs
 #
+# ШАГ "Fix License": Komac неверно определяет лицензию как MIT, потому что в
+# тексте Fair Core License упоминается MIT (в п.9 про конверсию в 2030 и в
+# disclaimer). Этот шаг находит созданный PR и правит License обратно на
+# "Fair Core License", чтобы поле совпадало с реальным LICENSE в репо.
+#
 # Требуется секрет WINGET_TOKEN — classic PAT со scope `public_repo`.
 # Создать: GitHub → Settings → Developer settings → Personal access tokens (classic)
 #          → scope: public_repo → Repo → Settings → Secrets and variables → Actions
@@ -37,9 +42,11 @@ jobs:
         run: |
           # head_branch для тега приходит как "refs/tags/v0.2.0" или "v0.2.0"
           BRANCH="${{ github.event.workflow_run.head_branch }}"
-          TAG="${BRANCH##*/}"
+          TAG="${BRANCH##*/}"        # v0.2.0
+          VERSION="${TAG#v}"          # 0.2.0
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Will publish release $TAG to WinGet"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Will publish release $TAG (version $VERSION) to WinGet"
 
       - name: Publish to winget-pkgs
         uses: vedantmgoyal9/winget-releaser@main
@@ -49,3 +56,121 @@ jobs:
           token: ${{ secrets.WINGET_TOKEN }}
           # Только NSIS-инсталлер (.exe), игнорируем .msi и .sig
           installers-regex: '\.exe$'
+
+      # Komac подставляет License: MIT из-за упоминания MIT в тексте FCL.
+      # Ищем свежесозданный PR и правим License на "Fair Core License".
+      - name: Fix License field in created PR
+        shell: bash
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          cat > /tmp/fix_license.py <<'PY'
+          import base64, json, os, re, sys, time
+          import urllib.request, urllib.parse, urllib.error
+
+          TOKEN = os.environ["WINGET_TOKEN"]
+          VERSION = os.environ["VERSION"]
+          LICENSE_LINE = "Fair Core License"
+          LOCALE_PATH = (f"manifests/k/KeyMasterPro/KeyMasterPro/{VERSION}/"
+                         f"KeyMasterPro.KeyMasterPro.locale.en-US.yaml")
+
+          def api(method, path, query=None, body=None):
+              url = f"https://api.github.com{path}"
+              if query:
+                  url += "?" + urllib.parse.urlencode(query)
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(url, method=method, data=data, headers={
+                  "Authorization": f"Bearer {TOKEN}",
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              })
+              try:
+                  with urllib.request.urlopen(req) as r:
+                      raw = r.read()
+                      return r.status, (json.loads(raw) if raw else None)
+              except urllib.error.HTTPError as e:
+                  raw = e.read()
+                  try:
+                      j = json.loads(raw)
+                  except Exception:
+                      j = raw.decode("utf-8", "replace")
+                  return e.code, j
+
+          # 1. Кто владелец токена (он же автор PR и владелец форка)
+          st, me = api("GET", "/user")
+          if st != 200:
+              print(f"ERROR /user -> {st}: {me}", file=sys.stderr); sys.exit(1)
+          login = me["login"]
+          print(f"Authenticated as {login}")
+
+          # 2. Ждём, пока GitHub проиндексирует свежесозданный PR
+          pr_number = None
+          for attempt in range(1, 19):  # до ~3 минут
+              st, res = api("GET", "/search/issues", query={
+                  "q": f"repo:microsoft/winget-pkgs is:pr is:open author:{login} KeyMasterPro"
+              })
+              if st == 200:
+                  for item in res.get("items", []):
+                      t = item.get("title", "")
+                      if ("KeyMasterPro.KeyMasterPro" in t
+                              and f"version {VERSION}" in t):
+                          pr_number = item["number"]
+                          break
+              if pr_number:
+                  break
+              print(f"[{attempt}] PR not indexed yet, retrying in 10s...")
+              time.sleep(10)
+
+          if not pr_number:
+              print(f"ERROR: winget PR for version {VERSION} not found "
+                    f"(will need manual License fix)", file=sys.stderr)
+              sys.exit(1)
+          print(f"Found PR #{pr_number}")
+
+          # 3. Берём ветку и владельца форка из PR
+          st, pr = api("GET", f"/repos/microsoft/winget-pkgs/pulls/{pr_number}")
+          if st != 200:
+              print(f"ERROR pull -> {st}: {pr}", file=sys.stderr); sys.exit(1)
+          branch = pr["head"]["ref"]
+          fork_owner = pr["head"]["repo"]["owner"]["login"]
+          print(f"Branch: {branch}  Fork: {fork_owner}/winget-pkgs")
+
+          # 4. Читаем locale-манифест из ветки форка
+          st, f = api("GET", f"/repos/{fork_owner}/winget-pkgs/contents/{LOCALE_PATH}",
+                      query={"ref": branch})
+          if st != 200:
+              print(f"ERROR locale file -> {st}: {f}", file=sys.stderr); sys.exit(1)
+          sha = f["sha"]
+          content = base64.b64decode(f["content"])
+
+          # 5. Меняем License, сохраняя оригинальные переводы строк (CRLF).
+          #    [^\r\n]* не захватывает \r, поэтому он остаётся в строке.
+          new_content, n = re.subn(
+              rb'(^License:)[^\r\n]*',
+              lambda m: m.group(1) + b' ' + LICENSE_LINE.encode(),
+              content, count=1, flags=re.MULTILINE,
+          )
+          if n == 0:
+              print("ERROR: no 'License:' line found in locale manifest",
+                    file=sys.stderr)
+              sys.exit(1)
+          if new_content == content:
+              print("License already correct; nothing to commit.")
+              sys.exit(0)
+
+          # 6. Запушить исправление в ту же ветку — оно попадёт в PR
+          st, resp = api("PUT",
+                         f"/repos/{fork_owner}/winget-pkgs/contents/{LOCALE_PATH}",
+                         body={
+              "message": f"Fix License: {LICENSE_LINE} "
+                          "(matches LICENSE in source repo)",
+              "branch": branch,
+              "sha": sha,
+              "content": base64.b64encode(new_content).decode(),
+          })
+          if st not in (200, 201):
+              print(f"ERROR PUT file -> {st}: {resp}", file=sys.stderr); sys.exit(1)
+          print(f"License fixed to '{LICENSE_LINE}' in PR #{pr_number}.")
+          PY
+          python /tmp/fix_license.py
