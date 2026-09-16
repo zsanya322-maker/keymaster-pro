@@ -1,0 +1,42 @@
+# Winget Default Manifest — KeyMaster Pro
+
+PackageIdentifier: KeyMasterPro.KeyMasterPro
+PackageName: KeyMaster Pro
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: KeyMasterPro
+PublisherUrl: https://github.com/zsanya322-maker/keymaster-pro
+PublisherSupportUrl: https://github.com/zsanya322-maker/keymaster-pro/issues
+Author: zsanya322-maker
+License: FCL-1.0
+LicenseUrl: https://github.com/zsanya322-maker/keymaster-pro/blob/main/LICENSE
+Copyright: Copyright (c) 2025 KeyMasterPro
+CopyrightUrl: https://github.com/zsanya322-maker/keymaster-pro/blob/main/LICENSE
+ShortDescription: Modern desktop keyboard automation utility for Windows
+Description: |-
+  KeyMaster Pro is a modern, beautiful, and extensible desktop automation utility for Windows.
+  Remap keys and mouse buttons, create layers, record macros, set up text expansions,
+  and manage per-application profiles — all with an intuitive UI.
+
+  Key features:
+  • Key/Mouse Remapping via SetWindowsHookEx
+  • Layer System (context-aware remapping like QMK)
+  • Macro Recording & Playback
+  • Text Expansions (auto-replace abbreviations)
+  • Per-App Profiles with automatic switching
+  • System Tray integration
+  • Auto-start with Windows
+  • Dark theme, Russian + English UI
+
+Tags:
+  - keyboard
+  - remapping
+  - macros
+  - automation
+  - hotkeys
+  - shortcuts
+  - productivity
+  - utility
+Moniker: keymaster-pro
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
