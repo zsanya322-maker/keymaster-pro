@@ -6,6 +6,8 @@ import {
   installAutomationPack,
   parseAutomationPack,
   parseAutomationPackJson,
+  validatePackForExport,
+  parseSelectedPack,
   type AutomationPack,
 } from './automationPack'
 import type { Profile } from './types'
@@ -152,5 +154,32 @@ describe('inspectAutomationPack', () => {
     expect(inspection.permissions.warnings).toEqual(expect.arrayContaining([
       expect.objectContaining({ code: 'launch_app', path: 'notepad.exe' }),
     ]))
+  })
+})
+
+describe('native pack exchange', () => {
+  it('previews an exported pack without changing its manifest or Unicode text', () => {
+    const pack = validPack()
+    pack.name = 'Работа'
+    const text = JSON.stringify(validatePackForExport(pack), null, 2)
+    expect(parseSelectedPack({ kind: 'file', text })).toEqual(pack)
+  })
+  it('translates native bounds and decoding failures, but treats cancellation silently', () => {
+    expect(parseSelectedPack({ kind: 'cancelled' })).toBe(null)
+    expectCode(() => parseSelectedPack({ kind: 'tooLarge' }), 'pack_too_large')
+    expectCode(() => parseSelectedPack({ kind: 'invalidUtf8' }), 'pack_invalid_json')
+    expectCode(() => parseSelectedPack({ kind: 'file', text: '{' }), 'pack_invalid_json')
+  })
+  it('rejects a pack that fits the compact limit but whose real file exceeds 2 MiB', () => {
+    const pack = validPack()
+    const free = MAX_AUTOMATION_PACK_BYTES - new TextEncoder().encode(JSON.stringify(pack)).byteLength
+    pack.description += 'x'.repeat(free)
+    expect(parseAutomationPack(pack)).toEqual(pack)
+    expectCode(() => validatePackForExport(pack), 'pack_too_large')
+  })
+  it('rejects broken references before asking for a destination', () => {
+    const pack = validPack()
+    pack.payload.layers = []
+    expectCode(() => validatePackForExport(pack), 'pack_dangling_layer_id')
   })
 })

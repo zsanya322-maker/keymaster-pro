@@ -1,8 +1,8 @@
 /// System Tray setup
 use tauri::{
     App, Emitter, Manager,
-    menu::{MenuBuilder, MenuItemBuilder},
-    tray::TrayIconBuilder,
+    menu::{MenuBuilder, MenuItem, MenuItemBuilder},
+    tray::{TrayIcon, TrayIconBuilder},
 };
 
 pub const MENU_SHOW: &str = "show";
@@ -10,6 +10,63 @@ pub const MENU_RESTART_ADMIN: &str = "restart_admin";
 pub const MENU_PROFILE_PREV: &str = "profile_prev";
 pub const MENU_PROFILE_NEXT: &str = "profile_next";
 pub const MENU_QUIT: &str = "quit";
+
+#[derive(Debug, PartialEq)]
+struct TrayLabels {
+    show: &'static str,
+    admin: &'static str,
+    previous: &'static str,
+    next: &'static str,
+    quit: &'static str,
+    tooltip: &'static str,
+}
+
+fn tray_labels(language: &str, elevated: bool) -> TrayLabels {
+    if language == "en" {
+        TrayLabels {
+            show: "Show KeyMaster Pro",
+            admin: if elevated { "🛡️ Running as administrator" } else { "🛡️ Restart as administrator" },
+            previous: "← Previous profile",
+            next: "Next profile →",
+            quit: "Quit",
+            tooltip: "KeyMaster Pro - active",
+        }
+    } else {
+        TrayLabels {
+            show: "Показать KeyMaster Pro",
+            admin: if elevated { "🛡️ Запущено как Администратор" } else { "🛡️ Перезапустить от Администратора" },
+            previous: "← Предыдущий профиль",
+            next: "Следующий профиль →",
+            quit: "Выйти",
+            tooltip: "KeyMaster Pro - активен",
+        }
+    }
+}
+
+struct NativeTrayMenu {
+    show: MenuItem<tauri::Wry>,
+    admin: MenuItem<tauri::Wry>,
+    previous: MenuItem<tauri::Wry>,
+    next: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+    elevated: bool,
+}
+
+/// Update the existing items: IDs, shortcuts, enabled state and handlers stay intact.
+pub fn update_language(app: &tauri::AppHandle, language: &str) -> tauri::Result<()> {
+    if let Some(menu) = app.try_state::<NativeTrayMenu>() {
+        let labels = tray_labels(language, menu.elevated);
+        menu.show.set_text(labels.show)?;
+        menu.admin.set_text(labels.admin)?;
+        menu.previous.set_text(labels.previous)?;
+        menu.next.set_text(labels.next)?;
+        menu.quit.set_text(labels.quit)?;
+        if let Some(tray) = app.try_state::<TrayIcon>() {
+            tray.set_tooltip(Some(labels.tooltip))?;
+        }
+    }
+    Ok(())
+}
 
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -87,28 +144,28 @@ pub fn setup_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    let mut menu_builder = MenuBuilder::new(app)
-        .item(&MenuItemBuilder::with_id(MENU_SHOW, "Показать KeyMaster Pro").build(app)?);
-
-    if !is_elevated {
-        menu_builder = menu_builder.item(
-            &MenuItemBuilder::with_id(MENU_RESTART_ADMIN, "🛡️ Перезапустить от Администратора")
-                .build(app)?,
-        );
-    } else {
-        menu_builder = menu_builder.item(
-            &MenuItemBuilder::with_id(MENU_RESTART_ADMIN, "🛡️ Запущено как Администратор")
-                .enabled(false)
-                .build(app)?,
-        );
-    }
-
-    let menu = menu_builder
+    let language = crate::shared::config::load_config()
+        .unwrap_or_default()
+        .language;
+    let labels = tray_labels(&language, is_elevated);
+    let native = NativeTrayMenu {
+        show: MenuItemBuilder::with_id(MENU_SHOW, labels.show).build(app)?,
+        admin: MenuItemBuilder::with_id(MENU_RESTART_ADMIN, labels.admin)
+            .enabled(!is_elevated)
+            .build(app)?,
+        previous: MenuItemBuilder::with_id(MENU_PROFILE_PREV, labels.previous).build(app)?,
+        next: MenuItemBuilder::with_id(MENU_PROFILE_NEXT, labels.next).build(app)?,
+        quit: MenuItemBuilder::with_id(MENU_QUIT, labels.quit).build(app)?,
+        elevated: is_elevated,
+    };
+    let menu = MenuBuilder::new(app)
+        .item(&native.show)
+        .item(&native.admin)
         .separator()
-        .item(&MenuItemBuilder::with_id(MENU_PROFILE_PREV, "← Предыдущий профиль").build(app)?)
-        .item(&MenuItemBuilder::with_id(MENU_PROFILE_NEXT, "Следующий профиль →").build(app)?)
+        .item(&native.previous)
+        .item(&native.next)
         .separator()
-        .item(&MenuItemBuilder::with_id(MENU_QUIT, "Выйти").build(app)?)
+        .item(&native.quit)
         .build()?;
 
     let icon = match app.default_window_icon() {
@@ -121,7 +178,7 @@ pub fn setup_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 
     let tray = TrayIconBuilder::new()
         .icon(icon)
-        .tooltip("KeyMaster Pro - active")
+        .tooltip(labels.tooltip)
         .menu(&menu)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             MENU_SHOW => show_main_window(app),
@@ -153,6 +210,28 @@ pub fn setup_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         })
         .build(app)?;
 
+    app.manage(native);
     app.manage(tray);
     Ok(())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_labels_cover_both_languages_and_privilege_states() {
+        let en = tray_labels("en", false);
+        assert_eq!((en.show, en.admin, en.previous, en.next, en.quit, en.tooltip),
+            ("Show KeyMaster Pro", "🛡️ Restart as administrator", "← Previous profile",
+             "Next profile →", "Quit", "KeyMaster Pro - active"));
+        let ru = tray_labels("ru", false);
+        assert_eq!((ru.show, ru.admin, ru.previous, ru.next, ru.quit, ru.tooltip),
+            ("Показать KeyMaster Pro", "🛡️ Перезапустить от Администратора", "← Предыдущий профиль",
+             "Следующий профиль →", "Выйти", "KeyMaster Pro - активен"));
+        assert_eq!(tray_labels("en", true).admin, "🛡️ Running as administrator");
+        assert_eq!(tray_labels("ru", true).admin, "🛡️ Запущено как Администратор");
+        assert_eq!(tray_labels("unknown", false), ru);
+    }
 }

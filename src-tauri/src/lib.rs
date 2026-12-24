@@ -46,6 +46,9 @@ pub fn run() {
         .manage(GuiState::default())
         .invoke_handler(tauri::generate_handler![
             gui::commands::greet,
+            gui::profile_export::export_profile_json,
+            gui::profile_export::export_automation_pack,
+            gui::profile_export::open_automation_pack,
             gui::commands::ipc_call,
             gui::commands::daemon_status,
             gui::commands::spawn_daemon,

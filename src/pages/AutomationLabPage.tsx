@@ -22,8 +22,9 @@ import {
   createAutomationPack,
   inspectAutomationPack,
   installAutomationPack,
-  MAX_AUTOMATION_PACK_BYTES,
-  parseAutomationPackJson,
+  parseSelectedPack,
+  validatePackForExport,
+  type NativePackRead,
   type AutomationPack,
 } from '../lib/automationPack'
 import { automationError } from '../lib/automationErrors'
@@ -213,14 +214,8 @@ export function AutomationLabPage() {
         description: packDescription,
         author: packAuthor,
       })
-      const { save } = await import('@tauri-apps/plugin-dialog')
-      const { writeTextFile } = await import('@tauri-apps/plugin-fs')
-      const target = await save({
-        filters: [{ name: 'KeyMaster Pack', extensions: ['kmpack', 'json'] }],
-        defaultPath: `${pack.name.replace(/[^a-z0-9а-яё_-]+/gi, '-').toLowerCase()}.kmpack`,
-      })
-      if (!target) return
-      await writeTextFile(target, JSON.stringify(pack, null, 2))
+      const exported = await invoke<boolean>('export_automation_pack', { pack: validatePackForExport(pack) })
+      if (!exported) return
       triggerToast(t('automation.hub.exported', { name: pack.name }), 'success')
     } catch (error) {
       triggerToast(t('automation.hub.export_error', { error: showError(error) }), 'error')
@@ -229,16 +224,8 @@ export function AutomationLabPage() {
 
   const importPack = async () => {
     try {
-      const { open } = await import('@tauri-apps/plugin-dialog')
-      const { readTextFile, stat } = await import('@tauri-apps/plugin-fs')
-      const selected = await open({ filters: [{ name: 'KeyMaster Pack', extensions: ['kmpack', 'json'] }] })
-      const path = Array.isArray(selected) ? selected[0] : selected
-      if (!path) return
-      const info = await stat(path)
-      if (info.size > MAX_AUTOMATION_PACK_BYTES) {
-        automationError('pack_too_large', { maxBytes: MAX_AUTOMATION_PACK_BYTES })
-      }
-      const parsed = parseAutomationPackJson(await readTextFile(path))
+      const parsed = parseSelectedPack(await invoke<NativePackRead>('open_automation_pack'))
+      if (!parsed) return
       setPendingPack(parsed)
       triggerToast(t('automation.hub.loaded', { name: parsed.name }), 'success')
     } catch (error) {

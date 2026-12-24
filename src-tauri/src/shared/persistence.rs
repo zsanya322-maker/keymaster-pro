@@ -422,7 +422,7 @@ fn replace_file_atomically(temp_path: &Path, destination: &Path) -> Result<(), S
     }
 }
 
-fn write_profile_value(path: &Path, value: &Value) -> Result<(), String> {
+pub(crate) fn write_profile_value(path: &Path, value: &Value) -> Result<(), String> {
     let data = serde_json::to_string_pretty(value)
         .map_err(|e| format!("Ошибка сериализации профиля: {}", e))?;
     let nonce = SystemTime::now()
@@ -685,15 +685,25 @@ pub fn delete_profile(id: &str) -> Result<(), String> {
     Ok(())
 }
 
+// IDs may themselves contain underscores. Compare the entire ID, not a prefix,
+// so rotating "work" cannot remove backups of "work_alt".
+fn backup_belongs_to(name: &str, profile_id: &str) -> bool {
+    name.strip_suffix(".json")
+        .and_then(|stem| stem.rsplit_once('_'))
+        .is_some_and(|(id, timestamp)| {
+            id == profile_id && !timestamp.is_empty()
+                && timestamp.bytes().all(|byte| byte.is_ascii_digit())
+        })
+}
+
 pub fn list_profile_backups(id: &str) -> Result<Vec<String>, String> {
     profile_path(id)?;
     let dir = backups_dir()?;
-    let prefix = format!("{}_", id);
     let mut out = Vec::new();
     for e in fs::read_dir(&dir).map_err(|e| e.to_string())? {
         let e = e.map_err(|e| e.to_string())?;
         let n = e.file_name().to_string_lossy().to_string();
-        if n.starts_with(&prefix) && n.ends_with(".json") {
+        if backup_belongs_to(&n, id) {
             out.push(n)
         }
     }
@@ -715,8 +725,7 @@ pub fn restore_profile_backup(id: &str, name: &str) -> Result<Profile, String> {
     let target = profile_path(id)?;
     if name.contains('/')
         || name.contains('\\')
-        || !name.starts_with(&format!("{}_", id))
-        || !name.ends_with(".json")
+        || !backup_belongs_to(name, id)
     {
         return Err("Invalid backup name".into());
     }
@@ -757,8 +766,10 @@ fn backup_file(path: &Path) -> Result<PathBuf, String> {
 }
 
 fn rotate_backups(profile_id: &str) -> Result<(), String> {
-    let dir = backups_dir()?;
-    let prefix = format!("{}_", profile_id);
+    rotate_backups_in(&backups_dir()?, profile_id)
+}
+
+fn rotate_backups_in(dir: &Path, profile_id: &str) -> Result<(), String> {
     let mut backups: Vec<(String, std::time::SystemTime)> = Vec::new();
 
     for entry in fs::read_dir(&dir).map_err(|e| format!("Ошибка чтения backup: {}", e))?
@@ -767,7 +778,7 @@ fn rotate_backups(profile_id: &str) -> Result<(), String> {
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
 
-        if name_str.starts_with(&prefix) && name_str.ends_with(".json") {
+        if backup_belongs_to(&name_str, profile_id) {
             let modified = entry
                 .metadata()
                 .map_err(|e| format!("Ошибка metadata: {}", e))?
@@ -797,6 +808,27 @@ fn timestamp_for_filename() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rotation_never_touches_a_different_profile_with_a_shared_prefix() {
+        let dir = std::env::temp_dir().join(format!("keymaster-rotation-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let other = dir.join("work_alt_123.json");
+        fs::write(&other, "other profile").unwrap();
+        let unrelated = dir.join("work_notes.json");
+        fs::write(&unrelated, "not a backup").unwrap();
+        for n in 0..MAX_BACKUPS + 2 {
+            fs::write(dir.join(format!("work_{n}.json")), "work").unwrap();
+        }
+        rotate_backups_in(&dir, "work").unwrap();
+        assert_eq!(fs::read_to_string(other).unwrap(), "other profile");
+        assert_eq!(fs::read_to_string(unrelated).unwrap(), "not a backup");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), MAX_BACKUPS + 2);
+        assert!(backup_belongs_to("work_alt_123.json", "work_alt"));
+        assert!(!backup_belongs_to("work_alt_123.json", "work"));
+        assert!(!backup_belongs_to("work_notes.json", "work"));
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn test_invalid_json_is_not_overwritten() {

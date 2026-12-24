@@ -195,6 +195,28 @@ export function parseAutomationPackJson(raw: string): AutomationPack {
   }
 }
 
+export type NativePackRead =
+  | { kind: 'cancelled' } | { kind: 'tooLarge' } | { kind: 'invalidUtf8' } | { kind: 'file'; text: string }
+
+/** No installation or execution on file selection: validate, then preview only. */
+export function parseSelectedPack(selection: NativePackRead): AutomationPack | null {
+  switch (selection.kind) {
+    case 'cancelled': return null
+    case 'tooLarge': return automationError('pack_too_large', { maxBytes: MAX_AUTOMATION_PACK_BYTES })
+    case 'invalidUtf8': return automationError('pack_invalid_json')
+    case 'file': return parseAutomationPackJson(selection.text)
+  }
+}
+
+/** Exports must satisfy the same schema and real-file byte limit as imports. */
+export function validatePackForExport(pack: AutomationPack): AutomationPack {
+  const validated = parseAutomationPack(pack)
+  if (new TextEncoder().encode(JSON.stringify(validated, null, 2)).byteLength > MAX_AUTOMATION_PACK_BYTES) {
+    automationError('pack_too_large', { maxBytes: MAX_AUTOMATION_PACK_BYTES })
+  }
+  return validated
+}
+
 export function createAutomationPack(
   profile: Profile,
   metadata: { name: string; description: string; author: string },
