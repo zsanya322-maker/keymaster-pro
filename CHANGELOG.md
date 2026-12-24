@@ -10,6 +10,22 @@ No public changes recorded yet.
 
 ---
 
+## [0.5.2] - 2026-12-25
+
+### Localization
+
+- Completed English labels for rule editors, type pickers, macro library, profile bindings and settings (issue #6).
+- Localized Windows tray labels and startup notifications; corrected the Sleep computer action label in both languages.
+
+### Reliability and data safety
+
+- Protect unsaved macro drafts when switching or creating macros.
+- Use native file dialogs for profile JSON and automation pack export/import without extending filesystem permissions. Preserve a 2 MiB limit for automation packs.
+- Restrict backup rotation to the exact profile identifier, including identifiers with shared prefixes.
+- Added regression tests for bilingual editor rendering, profile errors, draft navigation and pack limits.
+
+---
+
 ## [0.5.1] - 2026-08-19
 
 ### AI provider profiles
