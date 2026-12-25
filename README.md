@@ -1,4 +1,4 @@
-<!-- 🇬🇧 English | 🇷🇺 [Русский](README.ru.md) -->
+🇬🇧 **English** | 🇷🇺 [Русский](README.ru.md)
 
 <div align="center">
 
@@ -8,12 +8,26 @@
 
 [![License: FCL](https://img.shields.io/badge/License-FCL-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4.svg)](https://github.com/zsanya322-maker/keymaster-pro)
-[![Current stable](https://img.shields.io/badge/stable-v0.5.1-2f855a.svg)](https://github.com/zsanya322-maker/keymaster-pro/releases/latest)
+[![Current stable](https://img.shields.io/github/v/release/zsanya322-maker/keymaster-pro?label=stable&color=2f855a)](https://github.com/zsanya322-maker/keymaster-pro/releases/latest)
 [![Built with Tauri](https://img.shields.io/badge/Tauri-v2-FFC131.svg)](https://v2.tauri.app)
 
-[📥 Download](#download) · [✅ Current capabilities](#current-capabilities-v051) · [🤖 Automation Lab](#automation-lab) · [🗺️ Roadmap](ROADMAP.md) · [📝 Changelog](CHANGELOG.md) · [🐛 Issues](https://github.com/zsanya322-maker/keymaster-pro/issues)
+[📥 Download](#download) · [✅ Current capabilities](#current-capabilities) · [🤖 Automation Lab](#automation-lab) · [🗺️ Roadmap](ROADMAP.md) · [📝 Changelog](CHANGELOG.md) · [🐛 Issues](https://github.com/zsanya322-maker/keymaster-pro/issues)
 
 </div>
+
+---
+
+## What's new in v0.5.2
+
+[**Release notes and installers**](https://github.com/zsanya322-maker/keymaster-pro/releases/tag/v0.5.2) · December 25, 2026
+
+- Fixed mixed English/Russian labels in the rule editor, type pickers, Macro Library, profile bindings, Settings and tray (reported in [issue #6](https://github.com/zsanya322-maker/keymaster-pro/issues/6)).
+- Protect unsaved macro drafts when switching or creating macros.
+- Use native Windows file dialogs for profile JSON and automation packs; keep the 2 MiB automation-pack limit.
+- Correct the Sleep computer action label and isolate backup rotation by exact profile ID.
+- Windows CI passed 45 frontend and 87 Rust tests plus the real-process MCP stdio smoke. Physical Windows installation and input-hook testing are still separate verification steps.
+
+Looking for Linux? See the separate [KeyMaster Linux](https://github.com/zsanya322-maker/keymaster-linux) project.
 
 ---
 
@@ -31,7 +45,7 @@ The application uses a **Rust daemon** for low-level Windows hooks, input-state 
 
 ---
 
-## Current capabilities (v0.5.1)
+## Current capabilities
 
 ### Keyboard and mouse
 
@@ -200,7 +214,7 @@ Safety rules:
 
 ## Validation
 
-The Windows CI used for v0.5.1 runs:
+The Windows CI used for the current stable release runs:
 
 ```text
 Vitest frontend tests
@@ -217,7 +231,7 @@ The MCP smoke builds a real KeyMaster executable, launches an isolated daemon, c
 
 ## Important current limitations
 
-The following are intentionally **not** claimed as complete in v0.5.1:
+The following are intentionally **not** claimed as complete in the current stable release:
 
 - reliable secure/password-field detection for Text Expansion across arbitrary applications and browsers;
 - a dedicated public portable ZIP release asset;
@@ -275,12 +289,14 @@ The installed application can update itself through the built-in signed updater.
 
 ### MSI
 
-An x64 MSI can also be produced by the release workflow.
+An x64 MSI is also available on the [latest release page](https://github.com/zsanya322-maker/keymaster-pro/releases/latest).
 
 ### WinGet
 
 ```powershell
 winget install KeyMasterPro.KeyMasterPro
+# To update an existing installation:
+winget upgrade KeyMasterPro.KeyMasterPro
 ```
 
 ### Portable build
@@ -341,7 +357,8 @@ Completed major sequence:
 - **0.4.0** — Leader Keys, Sequences, ordinary-key Chords and Mouse Gestures;
 - **0.4.1** — simplified rule UX, first-class Macro Library and schema v7;
 - **0.5.0** — Automation Lab, AI Composer, local MCP bridge and `keymaster-pack` v1;
-- **0.5.1** — persistent AI provider profiles/keys and Composer navigation/install UX fixes.
+- **0.5.1** — persistent AI provider profiles/keys and Composer navigation/install UX fixes;
+- **0.5.2** — bilingual editor and tray polish, macro draft protection, native file dialogs and backup safety.
 
 Future work is tracked in [`ROADMAP.md`](ROADMAP.md).
 

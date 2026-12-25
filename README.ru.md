@@ -1,4 +1,4 @@
-<!-- 🇷🇺 Русский | 🇬🇧 [English](README.md) -->
+🇷🇺 **Русский** | 🇬🇧 [English](README.md)
 
 <div align="center">
 
@@ -8,12 +8,26 @@
 
 [![Лицензия: FCL](https://img.shields.io/badge/Лицензия-FCL-blue.svg)](LICENSE)
 [![Платформа: Windows](https://img.shields.io/badge/Платформа-Windows%2010%2F11-0078D4.svg)](https://github.com/zsanya322-maker/keymaster-pro)
-[![Стабильная версия](https://img.shields.io/badge/stable-v0.5.1-2f855a.svg)](https://github.com/zsanya322-maker/keymaster-pro/releases/latest)
+[![Стабильная версия](https://img.shields.io/github/v/release/zsanya322-maker/keymaster-pro?label=stable&color=2f855a)](https://github.com/zsanya322-maker/keymaster-pro/releases/latest)
 [![Tauri](https://img.shields.io/badge/Tauri-v2-FFC131.svg)](https://v2.tauri.app)
 
-[📥 Скачать](#скачать) · [✅ Что работает](#что-работает-в-v051) · [🤖 Automation Lab](#automation-lab) · [🗺️ План](ROADMAP.md) · [📝 История изменений](CHANGELOG.md) · [🐛 Issues](https://github.com/zsanya322-maker/keymaster-pro/issues)
+[📥 Скачать](#скачать) · [✅ Что работает](#что-работает) · [🤖 Automation Lab](#automation-lab) · [🗺️ План](ROADMAP.md) · [📝 История изменений](CHANGELOG.md) · [🐛 Issues](https://github.com/zsanya322-maker/keymaster-pro/issues)
 
 </div>
+
+---
+
+## Что нового в v0.5.2
+
+[**Описание релиза и установщики**](https://github.com/zsanya322-maker/keymaster-pro/releases/tag/v0.5.2) · 25 декабря 2026
+
+- Исправлены смешанные русские и английские надписи редактора правил, списков типов, библиотеки макросов, привязок профилей, настроек и трея ([issue #6](https://github.com/zsanya322-maker/keymaster-pro/issues/6)).
+- Защищены несохранённые черновики при переключении и создании макросов.
+- Для JSON-профилей и пакетов автоматизации используются нативные диалоги Windows; сохранён лимит пакета 2 МиБ.
+- Исправлено название действия «Сон компьютера» и изолирована ротация резервных копий по точному ID профиля.
+- Windows CI: 45 фронтенд-тестов, 87 Rust-тестов и проверка MCP stdio с реальным процессом прошли успешно. Установка и работа перехватчиков ввода на физическом Windows-устройстве требуют отдельной проверки.
+
+Для Linux есть отдельный проект [KeyMaster Linux](https://github.com/zsanya322-maker/keymaster-linux).
 
 ---
 
@@ -31,7 +45,7 @@ KeyMaster Pro — настольная Windows-утилита для перен�
 
 ---
 
-## Что работает в v0.5.1
+## Что работает
 
 ### Клавиатура и мышь
 
@@ -200,7 +214,7 @@ API key:  один раз сохраняется в Windows Credential Manager
 
 ## Проверка релиза
 
-Windows CI для v0.5.1 прогоняет:
+Windows CI текущего стабильного релиза прогоняет:
 
 ```text
 Vitest frontend tests
@@ -217,7 +231,7 @@ MCP smoke собирает реальный KeyMaster executable, запуска
 
 ## Текущие ограничения
 
-В v0.5.1 специально **не заявляются как полностью готовые**:
+В текущем стабильном релизе специально **не заявляются как полностью готовые**:
 
 - надёжное определение password/secure fields для Text Expansion во всех браузерах и приложениях;
 - отдельный публичный portable ZIP;
@@ -275,12 +289,14 @@ MCP smoke собирает реальный KeyMaster executable, запуска
 
 ### MSI
 
-Release workflow также умеет собирать x64 MSI.
+Установщик x64 MSI тоже доступен на [странице последнего релиза](https://github.com/zsanya322-maker/keymaster-pro/releases/latest).
 
 ### WinGet
 
 ```powershell
 winget install KeyMasterPro.KeyMasterPro
+# Для обновления установленной версии:
+winget upgrade KeyMasterPro.KeyMasterPro
 ```
 
 ### Portable build
@@ -341,7 +357,8 @@ KeyMaster обрабатывает события ввода в памяти д�
 - **0.4.0** — Leader Keys, Sequences, ordinary-key Chords и Mouse Gestures;
 - **0.4.1** — упрощённый rule UX, first-class Macro Library и schema v7;
 - **0.5.0** — Automation Lab, AI Composer, local MCP bridge и `keymaster-pack` v1;
-- **0.5.1** — сохранение AI provider profiles/API keys и исправления Composer navigation/install UX.
+- **0.5.1** — сохранение AI provider profiles/API keys и исправления Composer navigation/install UX;
+- **0.5.2** — локализация интерфейса и трея, защита черновиков макросов, нативные диалоги файлов и безопасная ротация резервных копий.
 
 Будущая работа находится в [`ROADMAP.md`](ROADMAP.md).
 
